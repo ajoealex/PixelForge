@@ -6,6 +6,7 @@ import {
   ChevronDown,
   Circle,
   Crosshair,
+  Expand,
   Grid2X2,
   Minus,
   Pipette,
@@ -107,6 +108,73 @@ export default function ToolControls({
       rgbaA: rgba[3],
     }));
   };
+
+  if (tool === "crop") return null;
+
+  if (tool === "resize") {
+    const targetWidth = Math.round((image.width * settings.resizeScale) / 100);
+    const targetHeight = Math.round(
+      (image.height * settings.resizeScale) / 100,
+    );
+    return (
+      <>
+        <Section title="Scale">
+          <Range
+            label="Scale"
+            value={settings.resizeScale}
+            min={100}
+            max={800}
+            step={25}
+            suffix="%"
+            onChange={(value) => set("resizeScale", value)}
+          />
+          <div className="segmented-grid">
+            {[125, 150, 200, 300, 400].map((preset) => (
+              <button
+                key={preset}
+                className={settings.resizeScale === preset ? "active" : ""}
+                onClick={() => set("resizeScale", preset)}
+              >
+                {preset}%
+              </button>
+            ))}
+          </div>
+          <div className="selection-dimensions">
+            <span>
+              {image.width} × {image.height} px
+            </span>
+            <strong>
+              {targetWidth} × {targetHeight} px
+            </strong>
+          </div>
+        </Section>
+        <Section title="Quality">
+          <div className="stroke-styles" role="group" aria-label="Scaling quality">
+            {[
+              [true, "Smooth"],
+              [false, "Crisp pixels"],
+            ].map(([smooth, label]) => (
+              <button
+                key={label}
+                className={settings.resizeSmooth === smooth ? "active" : ""}
+                aria-pressed={settings.resizeSmooth === smooth}
+                onClick={() => set("resizeSmooth", smooth)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </Section>
+        <div className="control-note">
+          <Expand size={18} />
+          <p>
+            Enlarging adds pixels through interpolation. It won't recover
+            detail that wasn't captured in the original photo.
+          </p>
+        </div>
+      </>
+    );
+  }
 
   if (tool === "shapes")
     return (

@@ -106,6 +106,20 @@ export default function ToolPreview({ tool }) {
           <span>Blur area</span>
         </div>
       )}
+      {tool === "crop" && (
+        <div className="preview-selection">
+          <i />
+          <i />
+          <i />
+          <i />
+          <span>Crop area</span>
+        </div>
+      )}
+      {tool === "resize" && (
+        <span className="preview-pill">
+          2× resolution <span className="pill-dot" />
+        </span>
+      )}
     </div>
   );
 }

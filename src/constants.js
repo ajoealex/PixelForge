@@ -1,5 +1,23 @@
 export const TOOLS = [
   {
+    id: "crop",
+    name: "Crop canvas",
+    subtitle: "Frame the moment that matters.",
+    description: "Trim your image down to the exact rectangle you want.",
+    tag: "TRANSFORM TOOLS",
+    accent: "#c98a6b",
+    background: "#f8ece5",
+  },
+  {
+    id: "resize",
+    name: "Resize canvas",
+    subtitle: "Make it bigger, without losing it.",
+    description: "Scale up your image with smooth or crisp interpolation.",
+    tag: "TRANSFORM TOOLS",
+    accent: "#b7a34a",
+    background: "#f7f2e2",
+  },
+  {
     id: "color",
     name: "Color studio",
     subtitle: "Find your perfect palette.",
@@ -105,5 +123,7 @@ export function defaultSettings() {
     shapeFill: false,
     fillColor: "#c4ef78",
     cornerRadius: 24,
+    resizeScale: 150,
+    resizeSmooth: true,
   };
 }
