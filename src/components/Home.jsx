@@ -1,6 +1,8 @@
 import {
   ArrowUpRight,
   Check,
+  Crop,
+  Expand,
   ImagePlus,
   LockKeyhole,
   MousePointer2,
@@ -16,6 +18,8 @@ import ToolPreview from "./ToolPreview.jsx";
 import RecentImages from "./RecentImages.jsx";
 
 const icons = {
+  crop: Crop,
+  resize: Expand,
   color: Palette,
   edges: ScanLine,
   pixels: Grid2X2,

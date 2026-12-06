@@ -14,7 +14,9 @@ import {
   ChevronDown,
   ChevronRight,
   CircleHelp,
+  Crop,
   Download,
+  Expand,
   Eye,
   Grid2X2,
   ImagePlus,
@@ -42,12 +44,15 @@ import {
 import Home from "./components/Home.jsx";
 import ToolControls from "./components/ToolControls.jsx";
 import SelectionControls from "./components/SelectionControls.jsx";
+import CropControls from "./components/CropControls.jsx";
 import { ColorHistorySettings } from "./components/ColorControls.jsx";
 import useColorHistory from "./useColorHistory.js";
 import useRecentImages from "./useRecentImages.js";
 import { SAMPLES, TOOLS, defaultSettings } from "./constants.js";
 
 const toolIcons = {
+  crop: Crop,
+  resize: Expand,
   color: Palette,
   edges: ScanLine,
   pixels: Grid2X2,
@@ -154,6 +159,7 @@ export default function App() {
   const [selection, setSelection] = useState(null);
   const [selectingRegion, setSelectingRegion] = useState(false);
   const [shape, setShape] = useState(null);
+  const [cropRect, setCropRect] = useState(null);
   const [processing, setProcessing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [changed, setChanged] = useState(false);
@@ -180,7 +186,9 @@ export default function App() {
   const activeTool = TOOLS.find((item) => item.id === tool);
   const isBlur = tool === "enhance" && settings.effect === "blur";
   const isShapes = tool === "shapes";
-  const selecting = !isShapes && (isBlur || selectingRegion);
+  const isCrop = tool === "crop";
+  const isResize = tool === "resize";
+  const selecting = !isShapes && !isCrop && (isBlur || selectingRegion);
   const scopeLabel = selection
     ? selection.inverted
       ? "Outside selection"
@@ -188,7 +196,7 @@ export default function App() {
     : "Whole image";
   const displayImage = compare
     ? original
-    : isShapes
+    : isShapes || isCrop
       ? currentImage
       : (preview ?? currentImage);
   const notify = useCallback(
@@ -201,6 +209,17 @@ export default function App() {
     const timer = setTimeout(() => setToast(null), 4500);
     return () => clearTimeout(timer);
   }, [toast]);
+
+  useEffect(() => {
+    if (!currentImage) return;
+    setFileInfo((previous) =>
+      previous &&
+      (previous.width !== currentImage.width ||
+        previous.height !== currentImage.height)
+        ? { ...previous, width: currentImage.width, height: currentImage.height }
+        : previous,
+    );
+  }, [currentImage]);
 
   useEffect(() => {
     const worker = new Worker(
@@ -254,16 +273,27 @@ export default function App() {
         settings,
         selection,
         shape,
+        cropRect,
       });
     }, 110);
     return () => clearTimeout(timer);
-  }, [currentImage, tool, settings, selection, shape, page, previewEnabled]);
+  }, [
+    currentImage,
+    tool,
+    settings,
+    selection,
+    shape,
+    cropRect,
+    page,
+    previewEnabled,
+  ]);
 
   const resetControls = useCallback(() => {
     setSettings(defaultSettings());
     setSelection(null);
     setSelectingRegion(false);
     setShape(null);
+    setCropRect(null);
     setPicking(false);
     setCompare(false);
     setProcessingError("");
@@ -335,7 +365,8 @@ export default function App() {
     setPreview(currentImage);
     setTool(id);
     resetControls();
-    if (id !== "shapes") setSelection(selection);
+    if (id !== "shapes" && id !== "crop" && id !== "resize")
+      setSelection(selection);
     setPreviewEnabled(true);
     setPage("editor");
   };
@@ -367,12 +398,18 @@ export default function App() {
     setCompare(false);
     setShape(draft);
   };
+  const updateCropRect = (rect) => {
+    setPreviewEnabled(true);
+    setCompare(false);
+    setCropRect(rect);
+  };
   const canApply =
     changed &&
     !processing &&
     !processingError &&
     (!isBlur || Boolean(selection)) &&
-    (!isShapes || Boolean(shape));
+    (!isShapes || Boolean(shape)) &&
+    (!isCrop || Boolean(cropRect));
   const rememberActiveColors = () => {
     if (!changed) return;
     if (isShapes && shape) {
@@ -443,6 +480,7 @@ export default function App() {
         setSelection(null);
         setSelectingRegion(false);
         setShape(null);
+        setCropRect(null);
         setPicking(false);
         setPreviewEnabled(true);
       }
@@ -751,6 +789,12 @@ export default function App() {
                       Drag on the image to draw your shape
                     </div>
                   )}
+                  {isCrop && (
+                    <div className="canvas-instruction">
+                      <Crop size={14} />
+                      Drag on the image to draw your crop rectangle
+                    </div>
+                  )}
                   {picking && tool === "pixels" && !selecting && (
                     <div className="canvas-instruction">
                       <Pipette size={14} />
@@ -770,9 +814,17 @@ export default function App() {
                         {displayImage && (
                           <ImageCanvas
                             image={displayImage}
-                            selection={isShapes || compare ? null : selection}
-                            onSelectionChange={updateSelection}
-                            selecting={selecting && !compare}
+                            selection={
+                              isShapes || compare
+                                ? null
+                                : isCrop
+                                  ? cropRect
+                                  : selection
+                            }
+                            onSelectionChange={
+                              isCrop ? updateCropRect : updateSelection
+                            }
+                            selecting={(selecting || isCrop) && !compare}
                             drawingShape={isShapes && !compare}
                             shape={isShapes && !compare ? shape : null}
                             shapeSettings={settings}
@@ -823,13 +875,25 @@ export default function App() {
                     ) : (
                       <>
                         <span className="status-dot" />
-                        {isShapes ? "Draw shapes" : scopeLabel}
+                        {isShapes
+                          ? "Draw shapes"
+                          : isCrop
+                            ? "Crop area"
+                            : isResize
+                              ? "Resize preview"
+                              : scopeLabel}
                         <span className="rgba-readout">
                           {isShapes
                             ? "Drag to draw, then apply to add another"
-                            : selection?.inverted
-                              ? "Rectangle is protected"
-                              : "Live preview"}
+                            : isCrop
+                              ? cropRect
+                                ? `${cropRect.width} × ${cropRect.height} px`
+                                : "Drag to frame your crop"
+                              : isResize
+                                ? `${settings.resizeScale}% scale`
+                                : selection?.inverted
+                                  ? "Rectangle is protected"
+                                  : "Live preview"}
                         </span>
                       </>
                     )}
@@ -900,7 +964,7 @@ export default function App() {
                       ["replace", "mask"].includes(settings.pixelEffect))) && (
                     <ColorHistorySettings history={colorHistory} />
                   )}
-                  {!isShapes && (
+                  {!isShapes && !isCrop && !isResize && (
                     <SelectionControls
                       selection={selection}
                       onChange={updateSelection}
@@ -911,6 +975,13 @@ export default function App() {
                         setPicking(false);
                       }}
                       onInvert={invertSelection}
+                      image={currentImage}
+                    />
+                  )}
+                  {isCrop && (
+                    <CropControls
+                      cropRect={cropRect}
+                      onChange={updateCropRect}
                       image={currentImage}
                     />
                   )}
@@ -949,7 +1020,9 @@ export default function App() {
                       ? "Updating preview…"
                       : isShapes
                         ? "Apply shape"
-                        : "Apply changes"}
+                        : isCrop
+                          ? "Apply crop"
+                          : "Apply changes"}
                     <ArrowRight size={15} />
                   </button>
                   <span>
@@ -957,9 +1030,13 @@ export default function App() {
                       ? shape
                         ? "Apply this shape to add another"
                         : "Draw a shape to get started"
-                      : isBlur && !selection
-                        ? "Draw a rectangle to get started"
-                        : "Preview first. Apply when it feels right."}
+                      : isCrop
+                        ? cropRect
+                          ? "Apply to crop the image to this area"
+                          : "Drag a rectangle to get started"
+                        : isBlur && !selection
+                          ? "Draw a rectangle to get started"
+                          : "Preview first. Apply when it feels right."}
                   </span>
                 </div>
               </aside>
@@ -1020,10 +1097,11 @@ export default function App() {
               <section>
                 <h3>Make it yours</h3>
                 <p>
-                  Choose a tool and preview your changes live. Blur requires a
-                  rectangle. Other filters support optional selections. Invert a
-                  selection to edit the area outside it with Ctrl/⌘ + Shift + I.
-                  Use Draw shapes to add shapes, arrows, and lines.
+                  Choose a tool and preview your changes live. Blur and Crop
+                  canvas both require a rectangle. Other filters support
+                  optional selections. Invert a selection to edit the area
+                  outside it with Ctrl/⌘ + Shift + I. Use Draw shapes to add
+                  shapes, arrows, and lines.
                 </p>
               </section>
             </div>

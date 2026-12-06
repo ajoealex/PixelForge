@@ -285,6 +285,31 @@ export function denoiseImage(image) {
   return result;
 }
 
+export function cropImage(image, rect) {
+  const width = Math.max(1, Math.min(image.width, Math.round(rect.width)));
+  const height = Math.max(1, Math.min(image.height, Math.round(rect.height)));
+  const x = Math.max(0, Math.min(image.width - width, Math.round(rect.x)));
+  const y = Math.max(0, Math.min(image.height - height, Math.round(rect.y)));
+  const canvas = new OffscreenCanvas(width, height);
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  context.putImageData(image, -x, -y);
+  return context.getImageData(0, 0, width, height);
+}
+
+export function resizeImage(image, scale, smooth = true) {
+  const factor = Math.max(0.01, scale / 100);
+  const width = Math.max(1, Math.round(image.width * factor));
+  const height = Math.max(1, Math.round(image.height * factor));
+  const source = new OffscreenCanvas(image.width, image.height);
+  source.getContext("2d", { willReadFrequently: true }).putImageData(image, 0, 0);
+  const canvas = new OffscreenCanvas(width, height);
+  const context = canvas.getContext("2d");
+  context.imageSmoothingEnabled = smooth;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(source, 0, 0, width, height);
+  return context.getImageData(0, 0, width, height);
+}
+
 export function applyRegion(original, edited, selection) {
   if (!selection) return edited;
   const result = copyImage(selection.inverted ? edited : original);
@@ -308,8 +333,18 @@ export function applyRegion(original, edited, selection) {
   return result;
 }
 
-export function processImage(image, tool, settings, selection, shape) {
+export function processImage(
+  image,
+  tool,
+  settings,
+  selection,
+  shape,
+  cropRect,
+) {
   if (tool === "shapes") return drawShape(image, shape, settings);
+  if (tool === "crop") return cropRect ? cropImage(image, cropRect) : image;
+  if (tool === "resize")
+    return resizeImage(image, settings.resizeScale, settings.resizeSmooth);
   if (tool === "enhance" && settings.effect === "blur" && !selection)
     return image;
   let edited;
